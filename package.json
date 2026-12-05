@@ -1,0 +1,39 @@
+{
+  "name": "celomem-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted, end-to-end encrypted file sharing: the server and share pages",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "python3 cli/tests/test_interop.py"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.99.0",
+    "@vercel/blob": "~2.8.2",
+    "aws4fetch": "1.0.20",
+    "lucide-react": "^0.577.0",
+    "next": "16.4.6",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "resend": "^6.9.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "postcss": "^8.5.8",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,25 @@
+# dependencies and builds
+/node_modules
+/.next/
+/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets: `celomem setup` writes celomem.env
+.env*
+!.env.example
+*.env
+*.pem
+
+# python
+__pycache__/
+*.pyc
+*venv/
+/cli/build/
+/cli/dist/
+*.egg-info/
+
+# misc
+.DS_Store
+.vercel
+npm-debug.log*

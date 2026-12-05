@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "celomem"
+dynamic = ["version"]
+description = "End-to-end encrypted file sharing through your own server: share links, upload links, a file-manager mount"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Celal Türkmen" }]
+keywords = ["encryption", "file-sharing", "e2ee", "self-hosted", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+    "Topic :: Communications :: File Sharing",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = ["cryptography>=41"]
+
+[project.scripts]
+celomem = "celomem:main"
+
+[project.urls]
+Homepage = "https://github.com/celaltrk/celomem"
+Documentation = "https://github.com/celaltrk/celomem#readme"
+Issues = "https://github.com/celaltrk/celomem/issues"
+
+[tool.setuptools]
+py-modules = ["celomem"]
+
+[tool.setuptools.dynamic]
+version = { attr = "celomem.VERSION" }
