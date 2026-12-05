@@ -89,8 +89,21 @@ bucket) and writes everything to `celomem.env`.
   ```
   git clone https://github.com/celaltrk/celomem && cd celomem
   docker build -t celomem .
-  docker run -d --restart unless-stopped --env-file celomem.env -p 3000:3000 celomem
+  docker run -d --restart unless-stopped --env-file celomem.env -p 127.0.0.1:3000:3000 celomem
   ```
+  Have the proxy put the visitor's IP in `X-Real-IP`, and add
+  `CELOMEM_IP_HEADER=x-real-ip` to `celomem.env`; otherwise the log shows every
+  visitor as unknown (and every browser uses up an open). For Caddy:
+  ```
+  files.example.com {
+      reverse_proxy 127.0.0.1:3000 {
+          header_up X-Real-IP {remote_host}
+      }
+  }
+  ```
+  For nginx, `proxy_set_header X-Real-IP $remote_addr;`. Set
+  `CELOMEM_IP_HEADER` only if the proxy overwrites that header on every request;
+  otherwise visitors could pick their own IP.
 - **Node** (20.9+): `npm ci && npm run build && npm start`, with the variables
   in the environment.
 
@@ -140,6 +153,7 @@ them, and [.env.example](.env.example) explains each one.
 | `BLOB_READ_WRITE_TOKEN` | For Vercel Blob; set by Vercel when you connect a store |
 | `RESEND_API_KEY`, `CELOMEM_OWNER_EMAIL`, `CELOMEM_OWNER_NAME`, `CELOMEM_EMAIL_FROM` | Optional email via [Resend](https://resend.com) |
 | `CELOMEM_TIMEZONE` | Time zone for times in emails, e.g. `Europe/Berlin` (default UTC) |
+| `CELOMEM_IP_HEADER` | Behind your own proxy: the header it puts the visitor's IP in, e.g. `x-real-ip`. Not needed on Vercel |
 
 On Vercel, put the functions in the region closest to your Supabase project
 (*Settings → Functions*); every request talks to the database.
@@ -152,12 +166,23 @@ On Vercel, put the functions in the region closest to your Supabase project
   (within its limits) can read the files, so share links like you would share
   the files.
 - Admin requests are signed with your Ed25519 key; the server only knows the
-  public key. A leaked server or database doesn't let anyone create links or
-  read files.
+  public key. A leaked database or bucket doesn't let anyone read files.
+- But whoever controls the server (or its database key) can do a lot short of
+  decrypting stored files: delete files, add or extend link tokens, read the
+  access log, and, most importantly, serve visitors altered JavaScript that sends
+  the key away. Run it on infrastructure you trust.
+- `~/.celomem/id_ed25519` derives every share's key: if it leaks, all your
+  shares can be decrypted. Revoking a link stops the server from serving it,
+  but every link of a share has the same key, so to cut someone off for good,
+  put the files in a new share.
+- The full link, key included, stays in the visitor's browser history. Use
+  `--timeout` and `--expires` for anything sensitive.
 - Visitors' IP addresses, approximate location and browser are logged for the
   owner. Location needs Vercel's (or Cloudflare's, country only) headers.
 
-Details: [docs/protocol.md](docs/protocol.md).
+Details and the full threat model: [docs/protocol.md](docs/protocol.md#threat-model).
+Please report vulnerabilities privately through GitHub's *Report a
+vulnerability* (Security tab) rather than in an issue.
 
 ## Limits
 

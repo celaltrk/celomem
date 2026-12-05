@@ -9,7 +9,7 @@ import {
   TOKEN_RE,
   sessionCookieName,
 } from "@/lib/celomem/constants";
-import { logAccess, openShare, sha256hex, visitorFrom } from "@/lib/celomem/server";
+import { logAccess, oneLine, openShare, sha256hex, visitorFrom } from "@/lib/celomem/server";
 
 // /celomem/<dir>?token=<token>&source=<where it was shared>#<decryption key>
 //
@@ -37,7 +37,7 @@ export default async function SharePage({ params, searchParams }: Props) {
   const { dir } = await params;
   const query = await searchParams;
   const token = first(query.token);
-  const source = first(query.source).slice(0, SOURCE_MAX) || null;
+  const source = oneLine(first(query.source), SOURCE_MAX) || null;
   const requestHeaders = await headers();
   const visitor = visitorFrom(requestHeaders, requestHeaders.get("referer"));
 

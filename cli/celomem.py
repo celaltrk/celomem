@@ -67,7 +67,7 @@ except ImportError:  # pragma: no cover
         "  otherwise:     python3 -m pip install cryptography"
     )
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 REPO_URL = "https://github.com/celaltrk/celomem"
 SCHEMA_FILE = "supabase/migrations/20261205000000_celomem.sql"
 HOME = Path(os.environ.get("CELOMEM_HOME") or Path.home() / ".celomem")
@@ -375,7 +375,16 @@ def when(value: str | None) -> str:
     return parsed.astimezone().strftime("%Y-%m-%d %H:%M") if parsed else "-"
 
 
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def clean(text) -> str:
+    """Text from the server or a visitor, without control characters: no terminal escape codes."""
+    return _CONTROL_RE.sub("?", str(text))
+
+
 def table(rows: list[list[str]], headers: list[str]) -> None:
+    rows = [[clean(c) for c in row] for row in rows]
     widths = [max(len(str(r[i])) for r in [headers, *rows]) for i in range(len(headers))]
     line = lambda r: "  ".join(str(c).ljust(w) for c, w in zip(r, widths)).rstrip()  # noqa: E731
     print(line(headers))
@@ -1045,13 +1054,14 @@ def fetch_health(server: str) -> dict | None:
     return data if isinstance(data, dict) and data.get("celomem") is True else None
 
 
-CHECK_LABELS = {"public_key": "owner key", "database": "database", "storage": "storage", "email": "email"}
+CHECK_LABELS = {"public_key": "owner key", "database": "database", "storage": "storage", "email": "email",
+                "visitor_ip": "visitor IP"}
 
 
 def print_checks(checks: list[dict]) -> None:
     for check in checks:
         mark = "✓" if check["ok"] else ("✗" if check["required"] else "○")
-        print(f"  {mark} {CHECK_LABELS.get(check['id'], check['id']):<10} {check['summary']}")
+        print(clean(f"  {mark} {CHECK_LABELS.get(check['id'], check['id']):<10} {check['summary']}"))
         if check.get("fix") and (not check["ok"] or check["id"] == "email"):
             print(f"{'':15}→ {check['fix']}")
 
@@ -1630,14 +1640,30 @@ def parse_size(text: str) -> int:
     return int(float(match.group(1)) * 1024 ** "_kmgt".index(match.group(2) or "_"))
 
 
+_WINDOWS_DEVICE_RE = re.compile(r"(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?", re.I)
+
+
 def safe_relpath(path: str) -> Path:
     """A path chosen by the uploader, made safe to create inside a folder."""
     parts = []
     for part in unicodedata.normalize("NFC", path.replace("\\", "/")).split("/"):
         part = "".join(ch for ch in part if ch.isprintable()).strip()
+        if os.name == "nt":
+            # "C:x" is a drive-relative path on Windows, and names like NUL are devices.
+            part = re.sub(r'[:<>"|?*]', "_", part).rstrip(". ")
+            if _WINDOWS_DEVICE_RE.fullmatch(part):
+                part = "_" + part
         if part not in ("", ".", ".."):
             parts.append(part[:200])
     return Path(*parts) if parts else Path("file")
+
+
+def inside(folder: Path, rel: Path) -> Path:
+    """folder / rel, refusing anything that would land outside folder."""
+    target = folder / rel
+    if rel.is_absolute() or rel.drive or not target.resolve().is_relative_to(folder.resolve()):
+        raise CelomemError(f"refusing an uploaded file name that points outside the folder: {clean(rel)}")
+    return target
 
 
 def unique_path(path: Path, taken: set) -> Path:
@@ -1729,7 +1755,7 @@ def receive_file(api: Api, ask_id: str, keys: DirKeys, f: dict, staging: Path, t
     if name is None:
         raise CelomemError("an uploaded file name could not be decrypted (wrong key?)")
     rel = safe_relpath(name)
-    target = unique_path(staging / rel, taken)
+    target = unique_path(inside(staging, rel), taken)
     target.parent.mkdir(parents=True, exist_ok=True)
 
     def fetch(index: int) -> bytes:
@@ -1811,7 +1837,7 @@ def cmd_ask(args) -> None:
                 opened = True
                 v = state.get("visitor") or {}
                 where = ", ".join(p for p in (v.get("city"), v.get("country")) if p) or "an unknown place"
-                status.note(f"  opened from {where} ({device(v.get('user_agent'))})")
+                status.note(clean(f"  opened from {where} ({device(v.get('user_agent'))})"))
             files = state["files"]
             ready = [f for f in files if f["status"] == "ready" and f["id"] not in received]
             if ready:
@@ -2798,6 +2824,13 @@ class DavHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def handle_request(self, method) -> None:
+        # A web page can point its own domain at 127.0.0.1 (DNS rebinding) and then
+        # read from this server as same-origin. Its requests carry its own Host.
+        port_ = self.server.server_address[1]
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host not in {f"{name}:{port_}" for name in ("celomem.localhost", "localhost", "127.0.0.1", "[::1]")}:
+            self.close_connection = True
+            return self.send(403, b"wrong Host for celomem mount")
         port = self.client_address[1]
         uid = _peer_uid(port, self.server.server_address[1])
         if uid is not None and uid != os.getuid():

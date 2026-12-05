@@ -13,6 +13,7 @@ import {
   isProduction,
   logAccess,
   manifest,
+  oneLine,
   openShare,
   randomId,
   sha256hex,
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const dir = str(body?.dir, 100);
   const token = str(body?.token, 100);
-  const source = str(body?.source, SOURCE_MAX) || null;
+  const source = oneLine(body?.source, SOURCE_MAX) || null;
   const visitor = visitorFrom(request.headers, str(body?.referrer, 500) || null);
 
   const deny = (reason: string, extra: { token_id?: string; token_hint?: string } = {}) => {

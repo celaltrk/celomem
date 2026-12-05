@@ -1,7 +1,7 @@
 // Server configuration, all from environment variables (see .env.example).
 // `celomem setup` writes these for you.
 
-export const SERVER_VERSION = "1.0.0";
+export const SERVER_VERSION = "1.0.1";
 /** Bumped together with a new file in supabase/migrations/ (see celomem_schema_version()). */
 export const SCHEMA_VERSION = 1;
 
@@ -20,6 +20,21 @@ export function supabaseConfig(): { url: string; key: string } | null {
   const url = env("SUPABASE_URL") ?? env("NEXT_PUBLIC_SUPABASE_URL");
   const key = env("SUPABASE_SECRET_KEY") ?? env("SUPABASE_SERVICE_ROLE_KEY");
   return url && key ? { url, key } : null;
+}
+
+// ------------------------------------------------------------- visitors
+
+export const onVercel = () => process.env.VERCEL === "1";
+
+/**
+ * The request header that holds the visitor's IP, set by a proxy you trust
+ * (CELOMEM_IP_HEADER, e.g. x-real-ip). On Vercel, x-real-ip, which Vercel sets
+ * itself. Otherwise none: any such header could come from the visitor.
+ */
+export function clientIpHeader(): string | null {
+  const configured = env("CELOMEM_IP_HEADER")?.toLowerCase();
+  if (configured) return configured;
+  return onVercel() ? "x-real-ip" : null;
 }
 
 // ----------------------------------------------------------------- storage

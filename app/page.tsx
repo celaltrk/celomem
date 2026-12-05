@@ -76,4 +76,5 @@ const LABELS: Record<string, string> = {
   database: "Database",
   storage: "Storage",
   email: "Email",
+  visitor_ip: "Visitor IPs",
 };

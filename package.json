@@ -1,6 +1,6 @@
 {
   "name": "celomem-server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Self-hosted, end-to-end encrypted file sharing: the server and share pages",
   "license": "MIT",
@@ -35,5 +35,8 @@
     "postcss": "^8.5.8",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "zod": "^4.6.6"
   }
 }

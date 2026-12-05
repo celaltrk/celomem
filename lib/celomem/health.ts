@@ -5,11 +5,11 @@
 
 import { publicKeyStatus } from "./auth";
 import { checkStorage, storageName } from "./blob";
-import { SCHEMA_VERSION, SERVER_VERSION, emailConfig, env, storageKind, supabaseConfig } from "./config";
+import { SCHEMA_VERSION, SERVER_VERSION, clientIpHeader, emailConfig, env, onVercel, storageKind, supabaseConfig } from "./config";
 import { db } from "./server";
 
 export interface Check {
-  id: "public_key" | "database" | "storage" | "email";
+  id: "public_key" | "database" | "storage" | "email" | "visitor_ip";
   ok: boolean;
   /** Optional checks (email) don't keep the server from being ready. */
   required: boolean;
@@ -118,13 +118,27 @@ function emailCheck(): Check {
   };
 }
 
+function visitorIpCheck(): Check {
+  const header = clientIpHeader();
+  const base = { id: "visitor_ip" as const, required: false };
+  if (header) {
+    return { ...base, ok: true, summary: onVercel() && !env("CELOMEM_IP_HEADER") ? "from Vercel" : `from the ${header} header` };
+  }
+  return {
+    ...base,
+    ok: false,
+    summary: "not set up (optional): the log shows every visitor as unknown",
+    fix: "have your reverse proxy set X-Real-IP, then set CELOMEM_IP_HEADER=x-real-ip (see the README)",
+  };
+}
+
 /**
  * `detailed`: for the signed admin API only. Adds a storage round trip and
  * raw error messages, which may name hosts or buckets.
  */
 export async function healthReport(detailed: boolean): Promise<HealthReport> {
   const [database, storage] = await Promise.all([databaseCheck(detailed), storageCheck(detailed)]);
-  const checks = [publicKeyCheck(), database, storage, emailCheck()];
+  const checks = [publicKeyCheck(), database, storage, emailCheck(), visitorIpCheck()];
   return {
     celomem: true,
     version: SERVER_VERSION,

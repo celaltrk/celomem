@@ -314,7 +314,7 @@ export default function ShareView({ dir, token, source }: Props) {
     // Open the tab during the click, or popup blockers step in.
     const tab = window.open("", "_blank");
     tab?.document.write(
-      '<p style="font:15px system-ui;color:#555;padding:2rem">Opening…</p>'
+      '<!doctype html><p style="font:15px system-ui;color:#555;padding:2rem">Opening…</p>'
     );
     return run(`preview:${file.id}`, file.size, async (progress) => {
       const parts: BlobPart[] = [];

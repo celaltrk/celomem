@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { AdminError, dispatch } from "@/lib/celomem/admin";
 import { AskError } from "@/lib/celomem/ask";
 import { verifyAdminRequest } from "@/lib/celomem/auth";
-import { ConfigError } from "@/lib/celomem/server";
+import { ConfigError, readBody } from "@/lib/celomem/server";
 import { MAX_CHUNK_SIZE, TAG_BYTES } from "@/lib/celomem/constants";
 
 // Signed requests from the celomem CLI only (see lib/celomem/auth.ts).
@@ -14,8 +14,12 @@ async function handle(
   { params }: { params: Promise<{ op: string[] }> }
 ) {
   const { op } = await params;
-  const body = new Uint8Array(await request.arrayBuffer());
-  if (body.byteLength > MAX_CHUNK_SIZE + TAG_BYTES) {
+  // Unsigned requests are turned away before their body is read.
+  if (!request.headers.get("x-celomem-signature") || !request.headers.get("x-celomem-timestamp")) {
+    return NextResponse.json({ error: "missing signature" }, { status: 401 });
+  }
+  const body = await readBody(request, MAX_CHUNK_SIZE + TAG_BYTES);
+  if (!body) {
     return NextResponse.json({ error: "body too large" }, { status: 413 });
   }
 

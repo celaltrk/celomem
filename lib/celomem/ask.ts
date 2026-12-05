@@ -22,7 +22,9 @@ import {
   isLikelyBot,
   isProduction,
   logAccess,
+  matchableIp,
   randomId,
+  readBody,
   sha256hex,
   str,
   visitorFrom,
@@ -64,7 +66,7 @@ export async function askAccess(args: {
     p_token_hash: args.tokenHash,
     p_cookie_hash: args.cookieHash,
     p_new_cookie_hash: args.newCookieHash,
-    p_ip: args.visitor.ip,
+    p_ip: matchableIp(args.visitor),
     p_mode: args.mode,
     p_visitor: args.visitor,
     p_heartbeat_seconds: HEARTBEAT_SECONDS,
@@ -373,6 +375,15 @@ export async function handleUpload(op: string, request: Request) {
           .select("id")
           .single();
         if (error) throw error;
+        // Parallel requests can all pass the check above; count again with this
+        // file included, and take it back if that went over a limit.
+        const { data: all } = await db().from("celomem_ask_files").select("size").eq("ask_id", id);
+        const files = all?.length ?? 0;
+        const bytes = (all ?? []).reduce((sum, f) => sum + Number(f.size), 0);
+        if (files > ask!.max_files || bytes > ask!.max_bytes) {
+          await db().from("celomem_ask_files").delete().eq("id", data.id);
+          throw new AskError(413, files > ask!.max_files ? `at most ${ask!.max_files} files` : `at most ${ask!.max_bytes} bytes in total`);
+        }
         return NextResponse.json({ fileId: data.id }, { headers: noStore });
       }
 
@@ -382,8 +393,8 @@ export async function handleUpload(op: string, request: Request) {
         const indexText = url.searchParams.get("i") ?? "";
         if (!UUID_RE.test(fileId) || !/^\d{1,9}$/.test(indexText)) throw new AskError(400, "bad chunk address");
         const index = Number(indexText);
-        const body = new Uint8Array(await request.arrayBuffer());
-        if (body.byteLength > MAX_CHUNK_SIZE + TAG_BYTES) throw new AskError(413, "chunk too large");
+        const body = await readBody(request, MAX_CHUNK_SIZE + TAG_BYTES);
+        if (!body) throw new AskError(413, "chunk too large");
 
         const { data: file, error } = await db()
           .from("celomem_ask_files")
